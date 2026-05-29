@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>数据库管理 - 学生分数记录系统</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            color: #fff
+        }
+        
+        body {
+            font-family: 'Microsoft YaHei', Arial, sans-serif;
+            background: linear-gradient(135deg, #0a072e, #361135);
+        }
+        
+        .header {
+            background: rgb(29, 26, 51);
+            padding: 20px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.4);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .header-left {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .header h1 {
+            color: #fff;
+        }
+
+        .quote {
+            color: #a0d8ff;
+            font-size: 14px;
+            max-width: 680px;
+            line-height: 1.5;
+        }
+        
+        .logout-btn {
+            background: #e74c3c;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 20px auto;
+            padding: 0 20px;
+        }
+        
+        .section {
+            background: #031530;
+            padding: 20px;
+            margin-bottom: 20px;
+            border-radius: 5px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.4);
+        }
+        
+        .section h2 {
+            margin-bottom: 20px;
+            color: #fff;
+            border-bottom: 2px solid #667eea;
+            padding-bottom: 10px;
+        }
+        
+        .form-group {
+            margin-bottom: 15px;
+        }
+        
+        label {
+            display: block;
+            margin-bottom: 5px;
+            color: #fff;
+            font-weight: bold;
+        }
+        
+        input, button {
+            padding: 8px 12px;
+            border: 1px solid #667eea;
+            background: #031530;
+            color: #fff;
+            border-radius: 4px;
+            font-size: 14px;
+        }
+        
+        button {
+            background: #667eea;
+            color: white;
+            border: none;
+            cursor: pointer;
+            margin-right: 10px;
+        }
+        
+        button:hover {
+            background: #5a6fd8;
+        }
+        
+        button.danger {
+            background: #e74c3c;
+        }
+        
+        button.danger:hover {
+            background: #c0392b;
+        }
+        
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 10px;
+        }
+        
+        th, td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid #667eea;
+        }
+        
+        th {
+            background: #101010;
+            color: #fff;
+            font-weight: bold;
+        }
+        
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.4);
+            justify-content: center;
+            align-items: center;
+        }
+        
+        .modal-content {
+            background: #031530;
+            padding: 30px;
+            border-radius: 5px;
+            width: 400px;
+            max-width: 90%;
+        }
+        
+        .error {
+            color: #e74c3c;
+            margin: 10px 0;
+        }
+        
+        .success {
+            color: #27ae60;
+            margin: 10px 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div class="header-left">
+            <h1>数据库管理界面</h1>
+            <div class="quote" id="quoteText">加载一言中...</div>
+        </div>
+        <button class="logout-btn" onclick="logout()">退出登录</button>
+    </div>
+    
+    <div class="container">
+        <div class="section">
+            <h2>注册新教师账号</h2>
+            <div class="form-group">
+                <label for="newUsername">用户名：</label>
+                <input type="text" id="newUsername" placeholder="输入新教师用户名">
+            </div>
+            <div class="form-group">
+                <label for="newPassword">密码：</label>
+                <input type="password" id="newPassword" placeholder="输入密码">
+            </div>
+            <button onclick="registerTeacher()">注册教师账号</button>
+            <div id="registerMessage"></div>
+        </div>
+        
+        <div class="section">
+            <h2>教师账号管理</h2>
+            <table id="teachersTable">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>用户名</th>
+                        <th>注册时间</th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </div>
+        
+        <div class="section">
+            <h2>修改管理员密码</h2>
+            <div class="form-group">
+                <label for="currentPassword">当前密码：</label>
+                <input type="password" id="currentPassword" placeholder="输入当前密码">
+            </div>
+            <div class="form-group">
+                <label for="newAdminPassword">新密码：</label>
+                <input type="password" id="newAdminPassword" placeholder="输入新密码">
+            </div>
+            <div class="form-group">
+                <label for="confirmPassword">确认新密码：</label>
+                <input type="password" id="confirmPassword" placeholder="再次输入新密码">
+            </div>
+            <button onclick="changeAdminPassword()">修改密码</button>
+            <div id="passwordMessage"></div>
+        </div>
+    </div>
+
+    <script>
+        async function loadTeachers() {
+            try {
+                const response = await fetch('/api/admin/teachers');
+                if (response.ok) {
+                    const teachers = await response.json();
+                    const tbody = document.querySelector('#teachersTable tbody');
+                    tbody.innerHTML = '';
+                    
+                    teachers.forEach(teacher => {
+                        const row = tbody.insertRow();
+                        row.innerHTML = `
+                            <td>${teacher.id}</td>
+                            <td>${teacher.username}</td>
+                            <td>${new Date(teacher.created_at).toLocaleString()}</td>
+                        `;
+                    });
+                } else if (response.status === 403) {
+                    window.location.href = '/';
+                }
+            } catch (error) {
+                console.error('加载教师数据失败:', error);
+            }
+        }
+        
+        async function registerTeacher() {
+            const username = document.getElementById('newUsername').value.trim();
+            const password = document.getElementById('newPassword').value;
+            
+            if (!username || !password) {
+                showMessage('registerMessage', '用户名和密码不能为空', 'error');
+                return;
+            }
+            
+            try {
+                const response = await fetch('/api/admin/teachers', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username, password })
+                });
+                
+                const data = await response.json();
+                
+                if (response.ok) {
+                    showMessage('registerMessage', data.message, 'success');
+                    document.getElementById('newUsername').value = '';
+                    document.getElementById('newPassword').value = '';
+                    loadTeachers();
+                } else {
+                    showMessage('registerMessage', data.error, 'error');
+                }
+            } catch (error) {
+                showMessage('registerMessage', '网络错误', 'error');
+            }
+        }
+        
+        async function changeAdminPassword() {
+            const currentPassword = document.getElementById('currentPassword').value;
+            const newPassword = document.getElementById('newAdminPassword').value;
+            const confirmPassword = document.getElementById('confirmPassword').value;
+            
+            if (!currentPassword || !newPassword || !confirmPassword) {
+                showMessage('passwordMessage', '所有密码字段不能为空', 'error');
+                return;
+            }
+            
+            if (newPassword !== confirmPassword) {
+                showMessage('passwordMessage', '新密码和确认密码不匹配', 'error');
+                return;
+            }
+            
+            try {
+                const response = await fetch('/api/admin/change-password', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ 
+                        current_password: currentPassword,
+                        new_password: newPassword,
+                        confirm_password: confirmPassword
+                    })
+                });
+                
+                const data = await response.json();
+                
+                if (response.ok) {
+                    showMessage('passwordMessage', data.message, 'success');
+                    document.getElementById('currentPassword').value = '';
+                    document.getElementById('newAdminPassword').value = '';
+                    document.getElementById('confirmPassword').value = '';
+                } else {
+                    showMessage('passwordMessage', data.error, 'error');
+                }
+            } catch (error) {
+                showMessage('passwordMessage', '网络错误', 'error');
+            }
+        }
+        
+        function showMessage(elementId, message, type) {
+            const element = document.getElementById(elementId);
+            element.innerHTML = `<div class="${type}">${message}</div>`;
+            setTimeout(() => {
+                element.innerHTML = '';
+            }, 3000);
+        }
+        
+        async function logout() {
+            try {
+                await fetch('/api/logout', { method: 'POST' });
+                window.location.href = '/';
+            } catch (error) {
+                window.location.href = '/';
+            }
+        }
+
+        async function loadQuote() {
+            try {
+                const response = await fetch('https://v1.hitokoto.cn?encode=json');
+                if (!response.ok) {
+                    throw new Error('一言获取失败');
+                }
+                const data = await response.json();
+                document.getElementById('quoteText').textContent = `「${data.hitokoto}」 —— ${data.from || '匿名'}`;
+            } catch (error) {
+                document.getElementById('quoteText').textContent = '一言加载失败，请稍后重试。';
+            }
+        }
+        
+        document.addEventListener('DOMContentLoaded', () => {
+            loadTeachers();
+            loadQuote();
+        });
+    </script>
+</body>
+</html>
